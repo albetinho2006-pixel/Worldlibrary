@@ -1,29 +1,32 @@
 name: World Library Robot
+
 on:
-  schedule:
-    - cron: '0 */6 * * *'
   workflow_dispatch:
-permissions:
-  contents: write
+  schedule:
+    - cron: '0 8 * * *'
+
 jobs:
   create-book:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: 20
+
       - name: Create Book
         env:
-          GEMINI_API_KEY_1: ${{ secrets.GEMINI_API_KEY_1 }}
-          GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
-          GEMINI_API_KEY_3: ${{ secrets.GEMINI_API_KEY_3 }}
-          GROK_API_KEY: ${{ secrets.GROK_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
         run: node robot.js
+
       - name: Publish
         run: |
-          git config user.name 'Albertinho'
-          git config user.email 'albetinho2006-pixel@users.noreply.github.com'
-          git add .
-          git commit -m 'New book' || echo 'No changes'
+          git config user.name "WorldLibrary Bot"
+          git config user.email "bot@worldlibrary.com"
+          git add livros/
+          git commit -m "Novo livro" || echo "Sem livro novo"
           git push
