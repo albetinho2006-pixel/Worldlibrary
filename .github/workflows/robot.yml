@@ -1,10 +1,10 @@
 name: World Library Robot
-
 on:
   schedule:
     - cron: '0 */6 * * *'
   workflow_dispatch:
-
+permissions:
+  contents: write
 jobs:
   create-book:
     runs-on: ubuntu-latest
