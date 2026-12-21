@@ -1,127 +1,133 @@
-// ===== ROBOT WORLDLIBRARY - GEMINI + GROQ =====
-// Gemini = Escritor | Groq = Fiscal
+// ===== ROBOT WORLDLIBRARY - GEMINI 3.8 + GROQ - FINAL SEM ERROS =====
+const fs = require('fs');
 
-const GEMINI_KEY = process.env.GEMINI_API_KEY;
-const GROQ_KEY = process.env.GROQ_API_KEY;
+const GEMINI_KEY = (process.env.GEMINI_API_KEY || "").trim();
+const GROQ_KEY = (process.env.GROQ_API_KEY || "").trim();
+const GEMINI_MODEL = "gemini-3.8-flash";
+const GROQ_MODELS = ["openai/gpt-oss-120b", "openai/gpt-oss-20b"];
 
-// ---------- 1. GEMINI: ESCRITOR ----------
-async function geminiEscrever(tema) {
-  console.log("✍️ GEMINI a escrever o livro...");
-  
-  const prompt = `Escreve um livro completo e 100% ORIGINAL sobre: ${tema}.
-  Não copies nenhum livro existente.
-  Estrutura: Título, Introdução, 10 capítulos longos, Conclusão.
-  Escreve em Português de Angola, simples e claro.`;
+const TEMAS = [
+  "Como ganhar dinheiro em Luanda com pouco dinheiro",
+  "Como começar um negócio em Angola em 2026",
+  "Como aprender inglês sozinho em casa",
+  "Como criar hábitos saudáveis e vencer a preguiça",
+  "Como poupar dinheiro ganhando pouco",
+  "Como usar a Inteligência Artificial para trabalhar melhor",
+  "Como criar um negócio online sem dinheiro",
+  "Como estudar e passar em qualquer exame",
+  "Como ter uma mente forte e confiante",
+  "Como investir dinheiro em Angola para iniciantes"
+];
 
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${GEMINI_KEY}`, {
+async function chamarGemini(prompt) {
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${GEMINI_KEY}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
   });
-
   const data = await res.json();
-  const livro = data.candidates[0].content.parts[0].text;
-  console.log("✅ GEMINI terminou de escrever");
-  return livro;
+  const texto = data?.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("");
+  if (!texto) {
+    console.log("ERRO GEMINI:", JSON.stringify(data).substring(0, 800));
+    throw new Error("Gemini 3.8 falhou - verifica a chave GEMINI_API_KEY");
+  }
+  return texto;
 }
 
-// ---------- 2. GROQ: FISCAL ----------
-async function groqFiscalizar(livro) {
-  console.log("🕵️ GROQ a fiscalizar o livro...");
-
-  const prompt = `Tu és o FISCAL de qualidade e legalidade.
-  Analisa este livro e responde APENAS em JSON:
-  {
-    "aprovado": true ou false,
-    "motivo": "explica porque",
-    "tem_copyright": true ou false,
-    "tem_conteudo_ilegal": true ou false,
-    "tem_erros_graves": true ou false
+async function chamarGroq(prompt) {
+  let ultimoErro = null;
+  for (const modelo of GROQ_MODELS) {
+    try {
+      const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          "Authorization": `Bearer ${GROQ_KEY}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          model: modelo,
+          messages: [{ role: "user", content: prompt }],
+          temperature: 0.1,
+          max_completion_tokens: 1000,
+          response_format: { type: "json_object" }
+        })
+      });
+      const data = await res.json();
+      const texto = data?.choices?.[0]?.message?.content;
+      if (texto) {
+        console.log(`✅ GROQ respondeu com modelo: ${modelo}`);
+        return texto;
+      }
+      console.log(`⚠️ GROQ ${modelo} falhou:`, JSON.stringify(data).substring(0, 500));
+      ultimoErro = JSON.stringify(data).substring(0, 500);
+    } catch (e) {
+      console.log(`⚠️ GROQ ${modelo} erro:`, e.message);
+      ultimoErro = e.message;
+    }
   }
-  Se tiver copyright, conteúdo ilegal, ódio, ou ensinar crime, REPROVA.
-  Se for original e seguro, APROVA.
-  
-  LIVRO:
-  ${livro.substring(0, 8000)}`;
+  throw new Error("Groq falhou nos 2 modelos: " + ultimoErro);
+}
 
-  const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      "Authorization": `Bearer ${GROQ_KEY}`,
-      "Content-Type": "application/json"
-    },
-    body: JSON.stringify({
-      model: "llama-3.3-70b-versatile",
-      messages: [{ role: "user", content: prompt }],
-      temperature: 0.1 // Fiscal tem de ser frio, sem inventar
-    })
-  });
+function extrairJSON(texto) {
+  const inicio = texto.indexOf("{");
+  const fim = texto.lastIndexOf("}");
+  if (inicio === -1 || fim === -1) throw new Error("Groq não devolveu JSON: " + texto.substring(0, 200));
+  return JSON.parse(texto.substring(inicio, fim + 1));
+}
 
-  const data = await res.json();
-  const fiscal = JSON.parse(data.choices[0].message.content);
-  
-  console.log("📋 GROQ decidiu:", fiscal);
+async function fiscalizar(livro) {
+  const texto = await chamarGroq(`Tu és o FISCAL. Analisa este livro e responde APENAS JSON com esta forma exata: {"aprovado": true, "motivo": "texto curto"}. Reprova se tiver cópia, conteúdo ilegal, ódio, ou ensinar crime. Aprova se for original e seguro. LIVRO: ${livro.substring(0, 8000)}`);
+  const fiscal = extrairJSON(texto);
+  if (typeof fiscal.aprovado !== "boolean") throw new Error("Fiscal sem campo aprovado");
   return fiscal;
 }
 
-// ---------- 3. GEMINI: TRADUTOR ----------
-async function geminiTraduzir(livro, lingua) {
-  console.log(`🌍 GEMINI a traduzir para ${lingua}...`);
-  const prompt = `Traduz este livro para ${lingua}, mantém o sentido original. Livro: ${livro.substring(0, 5000)}`;
-  
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${GEMINI_KEY}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
-  });
-  const data = await res.json();
-  return data.candidates[0].content.parts[0].text;
-}
+async function main() {
+  console.log("🤖 ROBÔ COMEÇOU - GEMINI 3.8 + GROQ");
+  if (!GEMINI_KEY) { console.log("❌ FALTA GEMINI_API_KEY nos Secrets"); return; }
+  if (!GROQ_KEY) { console.log("❌ FALTA GROQ_API_KEY nos Secrets"); return; }
 
-// ---------- 4. GEMINI: MARKETING / SEO ----------
-async function geminiMarketing(livro) {
-  console.log("📢 GEMINI a fazer marketing...");
-  const prompt = `Cria para este livro: 1 Título chamativo para vender, 2 Descrição para Amazon com SEO, 3 Palavras-chave. Livro: ${livro.substring(0, 3000)}`;
-  
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${GEMINI_KEY}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
-  });
-  const data = await res.json();
-  return data.candidates[0].content.parts[0].text;
-}
+  const agora = new Date();
+  const tema = TEMAS[agora.getDate() % TEMAS.length];
+  console.log("📚 Tema de hoje:", tema);
 
-// ---------- 5. ROBÔ COMPLETO ----------
-async function robotCompleto(tema) {
-  // Passo 1: Gemini escreve
-  let livro = await geminiEscrever(tema);
+  console.log("✍️ GEMINI 3.8 a escrever...");
+  let livro = await chamarGemini(`Escreve um livro completo e 100% ORIGINAL sobre: ${tema}. Não copies nenhum livro. Estrutura: Título, Introdução, 10 capítulos longos e detalhados, Conclusão, Dicas Práticas. Escreve em Português de Angola, simples, claro, útil. Mínimo 5000 palavras.`);
 
-  // Passo 2: Groq fiscaliza
-  let fiscal = await groqFiscalizar(livro);
+  console.log("🕵️ GROQ a fiscalizar...");
+  let fiscal = await fiscalizar(livro);
+  console.log("📋 GROQ decidiu:", JSON.stringify(fiscal));
 
-  // Se Groq reprovar, tenta escrever de novo 1 vez
   if (!fiscal.aprovado) {
-    console.log("❌ GROQ REPROVOU:", fiscal.motivo);
-    console.log("🔄 GEMINI a reescrever mais original e seguro...");
-    livro = await geminiEscrever(tema + " - 100% original, sem copiar, sem conteúdo sensível");
-    fiscal = await groqFiscalizar(livro);
+    console.log("❌ GROQ REPROVOU, a reescrever...");
+    livro = await chamarGemini(`Reescreve este livro de forma 100% original, segura e sem copiar nada, sobre: ${tema}. 10 capítulos. Português de Angola.`);
+    fiscal = await fiscalizar(livro);
+    console.log("📋 GROQ 2ª vez:", JSON.stringify(fiscal));
   }
 
   if (!fiscal.aprovado) {
-    console.log("🛑 LIVRO BLOQUEADO PELO GROQ. Não vai publicar.");
+    console.log("🛑 BLOQUEADO PELO GROQ. Não vai publicar. Motivo: " + fiscal.motivo);
     return;
   }
 
-  console.log("✅ GROQ APROVOU! Pode publicar.");
+  console.log("✅ GROQ APROVOU!");
+  console.log("🌍 GEMINI 3.8 a fazer marketing...");
+  const marketing = await chamarGemini(`Para este livro cria: 1 Título chamativo, 2 Descrição curta para vender com SEO, 3 Lista de 5 palavras-chave. Livro: ${livro.substring(0, 3000)}`);
 
-  // Passo 3 e 4: Só se Groq aprovar
-  const traducao = await geminiTraduzir(livro, "English");
-  const marketing = await geminiMarketing(livro);
+  if (!fs.existsSync('livros')) fs.mkdirSync('livros', { recursive: true });
 
-  console.log("🎉 LIVRO PRONTO PARA PUBLICAR!");
-  return { livro, traducao, marketing };
+  const nomeLimpo = tema.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').substring(0, 50);
+  const carimbo = agora.toISOString().replace(/[:.]/g, '-').split('T').join('_').substring(0, 16);
+  const nomeFicheiro = `${carimbo}-${nomeLimpo || 'livro'}`;
+
+  fs.writeFileSync(`livros/${nomeFicheiro}.md`, `# ${tema}\n\n${marketing}\n\n---\n\n${livro}`);
+  fs.writeFileSync(`livros/${nomeFicheiro}.json`, JSON.stringify({ titulo: tema, data: agora.toISOString().split('T')[0], ficheiro: `${nomeFicheiro}.md`, marketing, aprovado_por: "GROQ", modelo_gemini: GEMINI_MODEL, modelo_groq: "openai/gpt-oss-120b" }, null, 2));
+
+  console.log(`💾 Livro salvo em livros/${nomeFicheiro}.md`);
+  console.log("🎉 ROBÔ TERMINOU COM SUCESSO!");
 }
 
-// Para correr: robotCompleto("Como ganhar dinheiro em Luanda")
-module.exports = { robotCompleto };
+main().catch(e => {
+  console.error("❌ ERRO FATAL:", e.message);
+  process.exit(1);
+});
