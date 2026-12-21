@@ -11,7 +11,7 @@ async function main() {
   console.log("Tema escolhido: " + tema);
 
   // Chama Gemini de verdade
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${key}`, {
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/mode-3.8-flash:generateContent?key=${key}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ contents: [{ parts: [{ text: `Escreve um livro completo e original, sem copyright, com 10 capítulos, sobre: ${tema}. Escreve em Português, com título, introdução e 10 capítulos detalhados.` }] }] })
