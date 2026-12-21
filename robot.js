@@ -1,29 +1,31 @@
-// ROBÔ WORLD LIBRARY - Alberto Betinho - albetinho2006@gmail.com
-// Gemini x3 + Grok x1 + Pollinations (sem chave) + Linkvertise FullScript + AdSense
+// ROBÔ WORLD LIBRARY - REAL - Alberto Betinho
+const fs = require('fs');
+const path = require('path');
 
-const CONFIG = {
-  site: "https://worldlibrary-nu.vercel.app",
-    owner: "Alberto Betinho",
-      email: "albetinho2006@gmail.com",
-        adsense_id: "ca-pub-1853524508795336",
-          linkvertise_id: 11423375,
-            linkvertise_fallback: "https://link-target.net/11423375/FmyylQZ8PQ9O",
-              languages: 133,
-                // Chaves no GitHub Secrets: GEMINI_API_KEY_1, GEMINI_API_KEY_2, GEMINI_API_KEY_3, GROK_API_KEY
-                };
+async function main() {
+  const key = process.env.GEMINI_API_KEY_1;
+  if (!key) { console.log("FALTA GEMINI_API_KEY_1"); return; }
 
-                async function criarLivro(tema) {
-                  console.log(`[Robot] Tema: ${tema} | Owner: ${CONFIG.owner} | Email: ${CONFIG.email}`);
-                    console.log("[1/5] Gemini 1 - Escreve livro original, sem copyright");
-                      console.log("[2/5] Gemini 2 - Traduz para 133 línguas");
-                        console.log("[3/5] Grok - Fiscaliza legalidade e erros");
-                          console.log("[4/5] Pollinations - Cria capa");
-                            console.log(`[5/5] Publicado em ${CONFIG.site} - Monetizado por Linkvertise ${CONFIG.linkvertise_id} + AdSense ${CONFIG.adsense_id}`);
-                              return { tema, owner: CONFIG.owner, email: CONFIG.email };
-                              }
+  const temas = ["Como Ganhar Dinheiro Online","Como Ter Uma Vida Saudável","História de Angola","Como Aprender Inglês Rápido","Segredos do Sucesso","Como Cuidar da Tua Saúde Mental","Guia de Empreendedorismo","Como Economizar Dinheiro"];
+  const tema = temas[Math.floor(Math.random() * temas.length)];
+  console.log("Tema escolhido: " + tema);
 
-                              if (require.main === module) {
-                                criarLivro("Como Ganhar Dinheiro Online");
-                                }
+  // Chama Gemini de verdade
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${key}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ contents: [{ parts: [{ text: `Escreve um livro completo e original, sem copyright, com 10 capítulos, sobre: ${tema}. Escreve em Português, com título, introdução e 10 capítulos detalhados.` }] }] })
+  });
+  const data = await res.json();
+  const texto = data?.candidates?.[0]?.content?.parts?.[0]?.text || "Erro: sem texto do Gemini - " + JSON.stringify(data).slice(0,500);
+  console.log("Texto recebido: " + texto.slice(0,200));
 
-                                module.exports = { criarLivro, CONFIG };
+  // Cria pasta e salva o livro
+  if (!fs.existsSync('books')) fs.mkdirSync('books');
+  const slug = tema.toLowerCase().replace(/[^a-z0-9]+/g,'-');
+  const nome = `${Date.now()}-${slug}.md`;
+  const conteudo = `# ${tema}\n\nAutor: Alberto Betinho\nSite: https://worldlibrary-nu.vercel.app\n\n${texto}\n`;
+  fs.writeFileSync(path.join('books', nome), conteudo);
+  console.log("LIVRO CRIADO: books/" + nome);
+}
+main();
