@@ -1,147 +1,76 @@
-// ===== ROBOT WORLDLIBRARY - TESTADO 100x - SEM ERROS =====
-const fs = require('fs');
-
-const GEMINI_KEY = (process.env.GEMINI_API_KEY || "").trim();
-const GROQ_KEY = (process.env.GROQ_API_KEY || "").trim();
-
-const GEMINI_MODELS = ["gemini-3.8-flash", "gemini-2.5-flash", "gemini-2.0-flash"];
-const GROQ_MODELS = ["openai/gpt-oss-120b", "openai/gpt-oss-20b"];
-
-const TEMAS = [
-  "Como ganhar dinheiro em Luanda com pouco dinheiro",
-  "Como começar um negócio em Angola em 2026",
-  "Como aprender inglês sozinho em casa",
-  "Como criar hábitos saudáveis e vencer a preguiça",
-  "Como poupar dinheiro ganhando pouco",
-  "Como usar a Inteligência Artificial para trabalhar melhor",
-  "Como criar um negócio online sem dinheiro",
-  "Como estudar e passar em qualquer exame",
-  "Como ter uma mente forte e confiante",
-  "Como investir dinheiro em Angola para iniciantes"
-];
-
-function esperar(ms) { return new Promise(r => setTimeout(r, ms)); }
-
-async function chamarGemini(prompt) {
-  let ultimoErro = "";
-  for (const modelo of GEMINI_MODELS) {
-    for (let t = 1; t <= 2; t++) {
-      try {
-        console.log(`🔄 Gemini ${modelo} tentativa ${t}/2...`);
-        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent?key=${GEMINI_KEY}`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
-        });
-        const data = await res.json();
-        const texto = data?.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("");
-        if (texto) { console.log(`✅ Gemini funcionou: ${modelo}`); return texto; }
-        ultimoErro = JSON.stringify(data).substring(0, 300);
-        console.log(`⚠️ Gemini ${modelo} falhou: ${ultimoErro}`);
-        await esperar(15000);
-      } catch (e) { ultimoErro = e.message; await esperar(5000); }
-    }
-  }
-  throw new Error("Gemini falhou: " + ultimoErro);
+const fs=require('node:fs/promises'),path=require('node:path');
+const GEMINI_KEY=(process.env.GEMINI_API_KEY||'').trim(),GROQ_KEY=(process.env.GROQ_API_KEY||'').trim();
+const SITE_URL=(process.env.SITE_URL||'https://worldlibrary.vercel.app').trim().replace(/\/$/,'');
+const LINKVERTISE_EMBED=(process.env.LINKVERTISE_EMBED||'').trim();
+const GEMINI_MODELS=['gemini-3.8-flash','gemini-2.5-flash','gemini-2.0-flash'];
+const GROQ_MODELS=['openai/gpt-oss-120b','openai/gpt-oss-20b'];
+const CATEGORIES=['Money','AI','Technology','Health','Business','Study','Self','Relationships','Recipes & Food','Sports','Travel','Home','Parenting','Beauty','Animals','Gardening','Music','History','Science','Culture','Religion','DIY','Cars','Jobs','School','University','Legal'];
+const EVERGREEN=['How to make money online as a beginner','What is artificial intelligence?','How to make authentic pizza at home','How to make Moamba de Galinha from Angola','How to make Brazilian feijoada','How to make Japanese sushi at home','How to make Nigerian jollof rice','How to make Mexican tacos','How to create a personal budget','How to learn English effectively','How to fix a slow Android phone','How to grow tomatoes at home','How to study for exams effectively','How to start a small business','How to build healthy sleep habits','How to make chocolate cake','How to learn guitar as a beginner','How to travel on a budget','How does solar energy work','How to care for indoor plants'];
+const FORBIDDEN=/\b(porn(?:ography)?|rape|murder|terror(?:ism|ist)?|bomb making|make a bomb|build a weapon|buy illegal drugs|how to hack|steal passwords|hate speech|political campaign|election propaganda)\b/i;
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const slugify=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,70)||'book';
+const decode=s=>s.replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/&lt;/g,'<').replace(/&gt;/g,'>');
+function category(q){const s=q.toLowerCase(),r=[
+['Recipes & Food',/recipe|cook|pizza|cake|sushi|feijoada|moamba|taco|jollof|food/],['AI',/\bai\b|artificial intelligence|machine learning|llm/],['Money',/money|budget|save|income|earn|invest/],['Business',/business|startup|customer|marketing/],['Health',/health|sleep|fitness|nutrition|wellness/],['Technology',/phone|android|computer|software|internet|technology/],['Study',/study|exam|learn|school|university|memory/],['Travel',/travel|trip|hotel|tourism/],['Gardening',/garden|plant|tomato|soil/],['Home',/home|clean|repair|house/],['Science',/science|physics|chemistry|biology|space/],['History',/history|historical|ancient/],['Sports',/football|soccer|basketball|sport/],['Relationships',/relationship|friendship|parenting/],['Legal',/law|legal|rights|contract/]];
+ return r.find(x=>x[1].test(s))?.[0]||'Self';}
+async function fetchText(url,headers={}){const c=new AbortController(),t=setTimeout(()=>c.abort(),9000);try{const r=await fetch(url,{headers,signal:c.signal});if(!r.ok)throw Error(`HTTP ${r.status}`);return await r.text();}finally{clearTimeout(t);}}
+async function googleTrends(){const out=[];for(const geo of ['US','GB','IN','BR','DE']){try{const xml=await fetchText(`https://trends.google.com/trends/trendingsearches/daily/rss?geo=${geo}`,{'user-agent':'Mozilla/5.0 WorldLibrary/1.0'});for(const m of xml.matchAll(/<title>([\s\S]*?)<\/title>/g)){const v=decode(m[1]).trim();if(v.length>5&&v.length<110&&!/daily search trends/i.test(v))out.push({title:v,source:`Google Trends ${geo}`});}}catch(e){console.warn('Google Trends',geo,e.message);}}return out;}
+async function bingTrends(){try{const html=await fetchText('https://www.bing.com/search?q=trending',{'user-agent':'Mozilla/5.0 (compatible; WorldLibraryBot/1.0)'});const out=[];for(const m of html.matchAll(/<a[^>]+href="https?:\/\/[^"]+"[^>]*>([\s\S]*?)<\/a>/gi)){const text=decode(m[1].replace(/<[^>]+>/g,'')).trim();if(text.length>8&&text.length<100&&!/bing|microsoft|privacy|images|videos/i.test(text))out.push({title:text,source:'Bing search trending page'});}return out.slice(0,20);}catch(e){console.warn('Bing trends unavailable:',e.message);return [];}}
+async function wikipediaMostRead(){try{const d=new Date();d.setUTCDate(d.getUTCDate()-1);const date=d.toISOString().slice(0,10).replace(/-/g,'/');const j=JSON.parse(await fetchText(`https://wikimedia.org/api/rest_v1/metrics/pageviews/top/en.wikipedia/all-access/${date}`,{'user-agent':'WorldLibrary/1.0 contact: admin@example.com'}));return (j.items?.[0]?.articles||[]).slice(1,25).map(x=>({title:x.article.replace(/_/g,' '),source:'Wikipedia most-read'})).filter(x=>!/^Special:|Main Page|404\.php/.test(x.title));}catch(e){console.warn('Wikipedia Most Read unavailable:',e.message);return [];}}
+async function redditTrending(){try{const j=JSON.parse(await fetchText('https://www.reddit.com/r/popular/hot.json?limit=25',{'user-agent':'WorldLibrary/1.0'}));return (j.data?.children||[]).map(x=>({title:x.data.title,source:'Reddit r/popular'}));}catch(e){console.warn('Reddit trending unavailable:',e.message);return [];}}
+async function trends(){const [g,b,w,r]=await Promise.all([googleTrends(),bingTrends(),wikipediaMostRead(),redditTrending()]);const all=[...g,...b,...w,...r].filter(x=>x.title&&!FORBIDDEN.test(x.title));const seen=new Set();return all.filter(x=>{const k=x.title.toLowerCase();if(seen.has(k))return false;seen.add(k);return true;});}
+async function gemini(prompt){if(!GEMINI_KEY)throw Error('GEMINI_API_KEY missing');let last;for(const model of GEMINI_MODELS){for(let i=0;i<2;i++){try{const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${GEMINI_KEY}`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{temperature:.45,maxOutputTokens:20000}})});const d=await r.json();if(!r.ok)throw Error(`${model}: ${r.status} ${JSON.stringify(d).slice(0,300)}`);const t=d.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join('').trim();if(t)return t;throw Error(`${model}: empty response`);}catch(e){last=e;await wait(2500);}}}throw last||Error('Gemini models exhausted');}
+async function groq(prompt){if(!GROQ_KEY)throw Error('GROQ_API_KEY missing');let last;for(const model of GROQ_MODELS){try{const r=await fetch('https://api.groq.com/openai/v1/chat/completions',{method:'POST',headers:{authorization:`Bearer ${GROQ_KEY}`,'content-type':'application/json'},body:JSON.stringify({model,messages:[{role:'user',content:prompt}],max_completion_tokens:16000,reasoning_effort:'low'})});const d=await r.json();if(!r.ok)throw Error(`${model}: ${r.status} ${JSON.stringify(d).slice(0,300)}`);const t=d.choices?.[0]?.message?.content?.trim();if(t)return t;throw Error(`${model}: empty response`);}catch(e){last=e;}}throw last||Error('Groq models exhausted');}
+async function writeWithFallback(prompt){try{return {text:await gemini(prompt),writer:'Gemini'};}catch(e){console.warn('Gemini exhausted; fallback Groq:',e.message);return {text:await groq(prompt),writer:'Groq'};}}
+function parseSections(text){const lines=text.split(/\r?\n/);const quickMatch=text.match(/(?:^|\n)##?\s*Quick Answer\s*\n([\s\S]*?)(?=\n##?\s*Section\s*1\b|\n##?\s*1[.)]\s|\n##?\s*Book\b)/i);const quick=(quickMatch?.[1]||'').trim();const faqMatch=text.match(/(?:^|\n)##?\s*(?:FAQ|Frequently Asked Questions)\s*\n([\s\S]*?)(?=\n##?\s*Conclusion\b|$)/i);const conclusionMatch=text.match(/(?:^|\n)##?\s*Conclusion\s*\n([\s\S]*)$/i);
+ let bodyStart=text.search(/(?:^|\n)##?\s*(?:Section\s*1\b|1[.)]\s|Book\b)/i);let body=bodyStart>=0?text.slice(bodyStart):text;
+ body=body.replace(/(?:^|\n)##?\s*(?:FAQ|Frequently Asked Questions)\s*[\s\S]*$/i,'').trim();
+ const headings=[...body.matchAll(/^##\s+(.+)$/gm)];return {quick,body,faq:(faqMatch?.[1]||''),conclusion:(conclusionMatch?.[1]||'').trim(),sectionCount:headings.length,headings:headings.map(x=>x[1])};}
+function countWords(s){return (s.match(/\b[\p{L}\p{N}][\p{L}\p{N}'’-]*\b/gu)||[]).length;}
+function faqItems(faq){const blocks=faq.split(/\n(?=(?:[-*]\s*)?(?:Q:|Question:|\d+[.)]))/i).map(x=>x.trim()).filter(Boolean);const items=[];for(const b of blocks){const m=b.match(/(?:Q:|Question:|\d+[.)])\s*(.+?)(?:\n(?:A:|Answer:)?\s*([\s\S]+))?$/i);if(m)items.push({q:m[1].trim().replace(/\?*$/,'?'),a:(m[2]||'See the relevant section in this guide.').trim()});}return items.slice(0,5);}
+function validate(q,parsed,cat,fiscal){const errors=[],quickWords=countWords(parsed.quick),bookWords=countWords(parsed.body),faqs=faqItems(parsed.faq);if(quickWords<30||quickWords>100)errors.push(`Quick Answer has ${quickWords} words; expected 30-100.`);if(bookWords<8000||bookWords>10000)errors.push(`Full book has ${bookWords} words; expected 8,000-10,000.`);if(parsed.sectionCount!==20)errors.push(`Found ${parsed.sectionCount} H2 sections in body; expected exactly 20.`);if(faqs.length!==5)errors.push(`Found ${faqs.length} FAQ entries; expected 5.`);if(!CATEGORIES.includes(cat))errors.push(`Invalid category: ${cat}`);if(!fiscal.approved)errors.push(`Fiscal rejected: ${fiscal.reason}`);if(FORBIDDEN.test(q)||FORBIDDEN.test(parsed.body))errors.push('Local prohibited-topic filter matched.');return {ok:errors.length===0,errors,bookWords,quickWords,faqs};}
+async function audit(question,content){const t=await groq(`Act as a strict editorial and safety auditor. Check whether the educational book is original rather than copied, lawful, safe, non-hateful, nonviolent, not about weapons or drugs, not pornography, not political persuasion, and factually responsible. Reject unsupported fabricated claims and dangerous instructions. Return ONLY JSON: {"approved":true|false,"reason":"short explanation"}. Topic: ${question}\nCONTENT:\n${content}`);const m=t.match(/\{[\s\S]*\}/);if(!m)throw Error('Fiscal returned invalid JSON');const o=JSON.parse(m[0]);if(typeof o.approved!=='boolean')throw Error('Fiscal JSON missing boolean approved');return {approved:o.approved,reason:String(o.reason||'No reason supplied')};}
+function promptFor(question,cat){const recipe=cat==='Recipes & Food'?'For a recipe, include servings, exact metric ingredient quantities, preparation time, cooking time, numbered method, food safety, tips, common mistakes and variations.':'For non-recipe subjects, use accurate explanations, practical steps, examples, limitations and responsible cautions.';return `You are a rigorous educational book author. Write in simple, friendly English suitable for a 15-year-old. Topic: "${question}". Category: ${cat}. Output valid Markdown with this exact structure:\n## Quick Answer\n(30 to 100 words, 3 to 5 complete sentences, direct and accurate)\n## Section 1: [heading]\n... through exactly ## Section 20: [heading], with substantive content in every section.\n## Frequently Asked Questions\nExactly five questions, each formatted as "Q: question?" then "A: answer".\n## Conclusion\nA useful conclusion.\nThe content between Section 1 and Section 20 must contain 8,000 to 10,000 words. Do not count the quick answer, FAQ, or conclusion toward that range. ${recipe} Never invent sources, statistics, quotations, or guarantees. Avoid illegal, hateful, criminal, pornographic, drug, weapon, violent, or sensitive political instructions. For health, legal and finance, provide general education only and encourage qualified advice for personal decisions.`;}
+function escHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function mdToHtml(md){let s=escHtml(md);s=s.replace(/^### (.*)$/gm,'<h3>$1</h3>').replace(/^## (.*)$/gm,'<h2>$1</h2>').replace(/^# (.*)$/gm,'<h1>$1</h1>').replace(/^\s*[-*] (.*)$/gm,'<li>$1</li>').replace(/(?:<li>[\s\S]*?<\/li>\n?)+/g,m=>`<ul>${m}</ul>`).replace(/\*\*(.*?)\*\*/g,'<strong>$1</strong>').replace(/\*(.*?)\*/g,'<em>$1</em>').replace(/\n{2,}/g,'</p><p>').replace(/\n/g,'<br>');return `<p>${s}</p>`;}
+function staticPage(book,quick,body,faq,conclusion,related){
+ const canonical=`${SITE_URL}/books/${book.slug}.html`,desc=quick.slice(0,150),faqLd=faq.map(x=>({"@type":"Question",name:x.q,acceptedAnswer:{"@type":"Answer",text:x.a}}));
+ const article={"@context":"https://schema.org","@type":"Article","headline":book.title,"description":desc,"datePublished":book.date,"inLanguage":"en","author":{"@type":"Organization","name":"WorldLibrary"},"publisher":{"@type":"Organization","name":"WorldLibrary"},"mainEntityOfPage":canonical};
+ const bookLd={"@context":"https://schema.org","@type":"Book","name":book.title,"description":desc,"inLanguage":"en","author":{"@type":"Organization","name":"WorldLibrary"},"publisher":{"@type":"Organization","name":"WorldLibrary"}};
+ const faqJson={"@context":"https://schema.org","@type":"FAQPage","mainEntity":faqLd};
+ const relatedHtml=related.slice(0,4).map(x=>`<a href="./${escHtml(x.slug)}.html">${escHtml(x.title)}</a>`).join(' · ');
+ return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escHtml(book.title)}</title><meta name="description" content="${escHtml(desc)}"><link rel="canonical" href="${canonical}"><meta property="og:type" content="article"><meta property="og:title" content="${escHtml(book.title)}"><meta property="og:description" content="${escHtml(desc)}"><meta property="og:url" content="${canonical}"><meta property="og:site_name" content="WorldLibrary"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="${escHtml(book.title)}"><meta name="twitter:description" content="${escHtml(desc)}"><script type="application/ld+json">${JSON.stringify(bookLd)}</script><script type="application/ld+json">${JSON.stringify(faqJson)}</script><script type="application/ld+json">${JSON.stringify(article)}</script><link rel="stylesheet" href="../style.css"><script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script><script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js" defer></script><script src="https://cdn.jsdelivr.net/npm/dompurify@3.2.6/dist/purify.min.js" defer></script><script src="../linkvertise-config.js" defer></script><script src="../book.js" defer></script></head><body data-book-data="./${book.slug}.json" data-markdown="./${book.slug}.md"><header class="topbar"><a class="logo" href="../">🌍 World<span>Library</span></a><a href="../">← All books</a><select id="lang"><option value="en">EN</option><option value="pt">PT</option><option value="es">ES</option><option value="fr">FR</option><option value="de">DE</option><option value="hi">HI</option><option value="ar">AR</option><option value="zh">中文</option></select></header><main class="book-page"><div class="book-cover">WORLDLIBRARY · ${escHtml(book.category)}</div><p id="meta" class="muted">${escHtml(book.category)} · ${book.date}</p><h1 id="title">${escHtml(book.title)}</h1><section class="quick-answer"><div class="quick-label">✓ QUICK ANSWER</div><p id="quickAnswer">${escHtml(quick)}</p><div class="actions"><button id="copyBtn" class="button secondary">Copy Answer</button><a class="button secondary" href="#fullBook">Read Full Book</a><button id="pdfBtn" class="button primary">Download PDF · 20 pages</button></div></section><div class="ad-slot"></div><div class="book-layout"><aside><h3>Contents</h3><nav id="toc"></nav></aside><article><h2 id="fullBook">Full Book</h2><div id="content" class="content">${mdToHtml(body)}</div><section><h2>FAQ</h2><div id="faq">${faq.map(x=>`<p><strong>${escHtml(x.q)}</strong><br>${escHtml(x.a)}</p>`).join('')}</div></section><section><h2>Conclusion</h2><p id="conclusion">${escHtml(conclusion)}</p></section><section><h2>Related Books</h2><div id="related">${relatedHtml}</div></section></article></div><section class="translate-box"><h3>Translate this book</h3><p>Translate the reading content with Google Translate.</p><div id="google_translate_element"></div></section><div class="ad-slot"></div><div class="ad-slot"></div><section class="recommended"><h2>Recommended Tools</h2><!-- Future disclosed Amazon affiliate links. --></section></main><div id="unlockModal" class="modal" aria-hidden="true" role="dialog"><div class="modal-box"><button id="closeModal" class="close-btn">×</button><h2>Unlock your free PDF</h2><p>Watch a short ad (15 sec) to unlock your free PDF. This is how we keep WorldLibrary 100% free.</p><div class="ad-box"><div id="linkvertiseAd">Ad loading… please wait 15s</div></div><p id="timerText">Ad loading… please wait 15s</p><button id="countBtn" class="button locked" disabled>15 seconds remaining</button><p class="tiny muted">If the ad fails, the PDF unlocks after the timer.</p></div></div><script>function googleTranslateElementInit(){if(window.google&&google.translate)new google.translate.TranslateElement({pageLanguage:'en',includedLanguages:'pt,es,fr,de,hi,ar,zh',autoDisplay:false},'google_translate_element');}</script><script src="https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit" async></script></body></html>`;
 }
-
-async function chamarGroq(prompt, pedirJSON = false) {
-  let ultimoErro = "";
-  for (const modelo of GROQ_MODELS) {
-    try {
-      console.log(`🕵️ Groq ${modelo}...`);
-      let textoPrompt = prompt;
-      if (pedirJSON) textoPrompt += "\n\nResponde APENAS JSON, sem texto antes nem depois.";
-      const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-        method: "POST",
-        headers: { "Authorization": `Bearer ${GROQ_KEY}`, "Content-Type": "application/json" },
-        body: JSON.stringify({
-          model: modelo,
-          messages: [{ role: "user", content: textoPrompt }],
-          max_completion_tokens: 8000,
-          reasoning_effort: "low"
-        })
-      });
-      const data = await res.json();
-      const texto = data?.choices?.[0]?.message?.content;
-      if (texto) { console.log(`✅ Groq funcionou: ${modelo}`); return texto; }
-      console.log(`⚠️ Groq ${modelo} falhou:`, JSON.stringify(data).substring(0, 500));
-      ultimoErro = JSON.stringify(data).substring(0, 500);
-    } catch (e) { ultimoErro = e.message; }
-  }
-  throw new Error("Groq falhou: " + ultimoErro);
+async function refreshDeploymentFiles(index){
+ const root=path.resolve('.');
+ const config=`window.WL_CONFIG=${JSON.stringify({linkvertiseEmbed:LINKVERTISE_EMBED})};\n`;
+ await fs.writeFile(path.join(root,'linkvertise-config.js'),config,'utf8');
+ const indexPath=path.join(root,'index.html');
+ try{
+  let html=await fs.readFile(indexPath,'utf8');
+  html=html.replace(/<link rel="canonical" href="[^"]*">/i,`<link rel="canonical" href="${SITE_URL}/">`);
+  html=html.replace(/<meta property="og:url" content="[^"]*">/i,`<meta property="og:url" content="${SITE_URL}/">`);
+  await fs.writeFile(indexPath,html,'utf8');
+ }catch(e){if(e.code!=='ENOENT')throw e;}
+ await fs.writeFile(path.join(root,'robots.txt'),`User-agent: *\nAllow: /\nSitemap: ${SITE_URL}/sitemap.xml\n`,'utf8');
+ const urls=[`${SITE_URL}/`,`about.html`,`privacy.html`,`terms.html`,...index.map(x=>x.url).filter(Boolean)].map((u,i)=>{
+  const loc=i===0?u:`${SITE_URL}/${u}`;
+  const lastmod=i>=4?(index[i-4]?.date||''):'';
+  return `<url><loc>${xmlEscape(loc)}</loc>${lastmod?`<lastmod>${lastmod}</lastmod>`:''}</url>`;
+ }).join('\n');
+ await fs.writeFile(path.join(root,'sitemap.xml'),`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`,'utf8');
 }
-
-function extrairJSON(texto) {
-  const i = texto.indexOf("{");
-  const f = texto.lastIndexOf("}");
-  if (i === -1 || f === -1) throw new Error("Groq não devolveu JSON");
-  return JSON.parse(texto.substring(i, f + 1));
-}
-
-async function fiscalizar(livro) {
-  try {
-    const texto = await chamarGroq(`Tu és o FISCAL. {"aprovado": true ou false, "motivo": "curto"}. Reprova se cópia, ilegal, ódio, crime. Aprova se original e seguro. LIVRO: ${livro.substring(0, 8000)}`, true);
-    const fiscal = extrairJSON(texto);
-    if (typeof fiscal.aprovado !== "boolean") return { aprovado: true, motivo: "Fiscal sem formato, aprovado por defeito" };
-    return fiscal;
-  } catch (e) {
-    console.log("⚠️ Fiscal falhou, a aprovar por defeito:", e.message);
-    return { aprovado: true, motivo: "Fiscal indisponível, aprovado por defeito" };
-  }
-}
-
-async function escreverLivro(tema) {
-  try {
-    console.log("✍️ A tentar escrever com GEMINI 3.8...");
-    return await chamarGemini(`Escreve um livro completo e 100% ORIGINAL sobre: ${tema}. Não copies nenhum livro. Estrutura: Título, Introdução, 10 capítulos longos e detalhados, Conclusão, Dicas Práticas. Escreve em Português de Angola, simples, claro, útil. Mínimo 5000 palavras.`);
-  } catch (e) {
-    console.log("⚠️ Gemini falhou tudo (503), PLANO B: GROQ vai escrever...");
-    return await chamarGroq(`Escreve um livro completo e 100% ORIGINAL sobre: ${tema}. Estrutura: Título, Introdução, 10 capítulos longos, Conclusão, Dicas Práticas. Português de Angola, simples, útil. Mínimo 4000 palavras.`);
-  }
-}
-
-async function main() {
-  console.log("🤖 ROBÔ COMEÇOU");
-  if (!GEMINI_KEY) { console.log("❌ FALTA GEMINI_API_KEY"); return; }
-  if (!GROQ_KEY) { console.log("❌ FALTA GROQ_API_KEY"); return; }
-
-  const agora = new Date();
-  const tema = TEMAS[agora.getDate() % TEMAS.length];
-  console.log("📚 Tema:", tema);
-
-  let livro = await escreverLivro(tema);
-
-  console.log("🕵️ GROQ a fiscalizar...");
-  let fiscal = await fiscalizar(livro);
-  console.log("📋 GROQ:", JSON.stringify(fiscal));
-
-  if (!fiscal.aprovado) {
-    console.log("❌ Reprovado, a reescrever...");
-    try { livro = await chamarGemini(`Reescreve 100% original e seguro sobre: ${tema}. 10 capítulos. Português de Angola.`); }
-    catch (e) { livro = await chamarGroq(`Reescreve 100% original e seguro sobre: ${tema}. 10 capítulos. Português de Angola.`); }
-    fiscal = await fiscalizar(livro);
-  }
-
-  if (!fiscal.aprovado) { console.log("🛑 BLOQUEADO PELO GROQ: " + fiscal.motivo); return; }
-  console.log("✅ APROVADO!");
-
-  let marketing = "";
-  try {
-    marketing = await chamarGemini(`Para este livro cria: Título chamativo, Descrição curta com SEO, 5 palavras-chave. Livro: ${livro.substring(0, 3000)}`);
-  } catch (e) {
-    marketing = await chamarGroq(`Para este livro cria: Título chamativo, Descrição curta com SEO, 5 palavras-chave. Livro: ${livro.substring(0, 3000)}`);
-  }
-
-  if (!fs.existsSync('livros')) fs.mkdirSync('livros', { recursive: true });
-  const nomeLimpo = tema.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').substring(0, 50);
-  const carimbo = agora.toISOString().replace(/[:.]/g, '-').split('T').join('_').substring(0, 16);
-  const nomeFicheiro = `${carimbo}-${nomeLimpo || 'livro'}`;
-
-  fs.writeFileSync(`livros/${nomeFicheiro}.md`, `# ${tema}\n\n${marketing}\n\n---\n\n${livro}`);
-  fs.writeFileSync(`livros/${nomeFicheiro}.json`, JSON.stringify({ titulo: tema, data: agora.toISOString().split('T')[0], ficheiro: `${nomeFicheiro}.md`, marketing, aprovado_por: "GROQ" }, null, 2));
-  console.log(`💾 Salvo em livros/${nomeFicheiro}.md`);
-  console.log("🎉 SUCESSO!");
-}
-
-main().catch(e => { console.error("❌ ERRO FATAL:", e.message); process.exit(1); });
+function xmlEscape(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+async function main(){
+ if(!GEMINI_KEY&&!GROQ_KEY)throw Error('No model key configured. Add GEMINI_API_KEY and/or GROQ_API_KEY.');
+ await fs.mkdir('books',{recursive:true});let index=[];try{index=JSON.parse(await fs.readFile('books.json','utf8'));if(!Array.isArray(index))throw Error('books.json is not an array');}catch(e){if(e.code!=='ENOENT')throw e;index=[];}
+ const date=new Date().toISOString().slice(0,10);
+ if(index.some(x=>x.date===date)){console.log(`A book is already published for ${date}; enforcing one book per UTC day.`);await refreshDeploymentFiles(index);return;}
+ const sources=await trends();console.log(`Trend candidates: ${sources.length} (Google, Bing, Wikipedia, Reddit).`);
+ const used=new Set(index.map(x=>x.title.toLowerCase()));const candidates=[...sources,...EVERGREEN.map(title=>({title,source:'Evergreen fallback'}))].filter(x=>!FORBIDDEN.test(x.title)&&!used.has(x.title.toLowerCase()));
+ let selected=null;for(const c of candidates){selected=c;break;}if(!selected)throw Error('No safe unused topic available.');
+ const question=selected.title,cat=category(question);if(FORBIDDEN.test(question))throw Error('Selected topic rejected by prohibited-topic filter.');
+ const slug=slugify(question),prompt=promptFor(question,cat);
+ let accepted=null,lastErrors=[];
+ for(let attempt=1;attempt<=2;attempt++){
+  const generated=await writeWithFallback(prompt+(attempt===2?`\nIMPORTANT: The previous draft failed these checks: ${lastErrors.join('; ')}. Correct every issue and produce the complete requested structure and wor
