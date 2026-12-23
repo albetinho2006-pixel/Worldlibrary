@@ -1,14 +1,55 @@
 <!doctype html>
-<html lang="en"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>WorldLibrary | Free books for curious minds</title>
-<meta name="description" content="Explore free practical books answering the world's questions. Read online and download free PDFs.">
-<link rel="canonical" href="https://worldlibrary.vercel.app/"><meta property="og:type" content="website"><meta property="og:url" content="https://worldlibrary.vercel.app/"><meta property="og:title" content="WorldLibrary"><meta property="og:description" content="One question. One complete book. Free.">
-<link rel="stylesheet" href="style.css"><script src="app.js" defer></script></head>
-<body><header class="topbar"><a class="logo" href="./">🌍 World<span>Library</span></a><input id="search" type="search" placeholder="Search a question…" aria-label="Search books"><select id="lang" aria-label="Language"><option value="en">EN</option><option value="pt">PT</option><option value="es">ES</option><option value="fr">FR</option><option value="de">DE</option><option value="hi">HI</option><option value="ar">AR</option><option value="zh">中文</option></select><button id="themeBtn" class="icon-btn" aria-label="Toggle dark mode">◐</button></header>
-<section class="hero"><div class="hero-inner"><span class="eyebrow">FREE KNOWLEDGE FOR EVERYONE</span><h1 data-i18n="hero_title">What do you want to learn today?</h1><p data-i18n="hero_sub">One question. One complete book. Every day. Free.</p></div></section>
-<div class="ad-slot" aria-label="Advertisement"></div>
-<main><section><span class="eyebrow">DISCOVER</span><h2 data-i18n="trending">Trending and useful today</h2><div id="trending" class="grid"></div></section>
-<section><span class="eyebrow">THE LIBRARY</span><h2 data-i18n="all_books">All books</h2><nav class="filters" aria-label="Categories"><button data-cat="all" class="active">All</button><button data-cat="Money">Money</button><button data-cat="AI">AI</button><button data-cat="Technology">Technology</button><button data-cat="Health">Health</button><button data-cat="Business">Business</button><button data-cat="Study">Study</button><button data-cat="Recipes & Food">Recipes</button><button data-cat="Travel">Travel</button><button data-cat="Science">Science</button><button data-cat="Home">Home</button></nav><div id="grid" class="grid"></div><p id="empty" hidden>No books found.</p></section></main>
-<div class="ad-slot" aria-label="Advertisement"></div><div class="ad-slot" aria-label="Advertisement"></div><section class="newsletter"><h2>Discover something useful every day.</h2><p>Free practical guides for curious minds.</p></section>
-<footer><a href="about.html">About</a><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a><a href="sitemap.xml">Sitemap</a><p>© 2026 WorldLibrary</p></footer></body></html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WorldLibrary | Livros gratuitos para aprender</title>
+<meta name="description" content="Explore livros práticos gratuitos. Leia online e descarregue PDFs.">
+<link rel="canonical" href="https://worldlibrary-nu.vercel.app/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://worldlibrary-nu.vercel.app/">
+<meta property="og:title" content="WorldLibrary">
+<meta property="og:description" content="Uma pergunta. Um livro completo. Gratuito.">
+<link rel="stylesheet" href="style.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<header class="topbar">
+  <a class="logo" href="./">🌍 World<span>Library</span></a>
+  <input id="search" type="search" placeholder="Pesquisar livros..." aria-label="Pesquisar livros">
+  <select id="lang" aria-label="Idioma">
+    <option value="pt">PT</option><option value="en">EN</option><option value="es">ES</option>
+    <option value="fr">FR</option><option value="de">DE</option><option value="hi">HI</option>
+    <option value="ar">AR</option><option value="zh">中文</option>
+  </select>
+  <button id="themeBtn" class="icon-btn" aria-label="Ativar ou desativar modo escuro">◐</button>
+</header>
+<section class="hero"><div class="hero-inner">
+  <span class="eyebrow">CONHECIMENTO GRATUITO PARA TODOS</span>
+  <h1>O que queres aprender hoje?</h1>
+  <p>Uma pergunta. Um livro completo. Conhecimento gratuito.</p>
+</div></section>
+<div class="ad-slot" aria-label="Espaço para publicidade"></div>
+<main>
+  <section><span class="eyebrow">DESCOBRIR</span><h2>Livros em destaque</h2><div id="trending" class="grid"></div></section>
+  <section><span class="eyebrow">A BIBLIOTECA</span><h2>Todos os livros</h2>
+    <nav class="filters" aria-label="Categorias">
+      <button data-cat="all" class="active">Todos</button>
+      <button data-cat="IA e tecnologia">IA e tecnologia</button>
+      <button data-cat="Saúde e bem-estar">Saúde e bem-estar</button>
+      <button data-cat="Negócios e empreendedorismo">Negócios</button>
+      <button data-cat="Finanças pessoais">Finanças</button>
+      <button data-cat="Desenvolvimento pessoal">Desenvolvimento pessoal</button>
+      <button data-cat="Educação e aprendizagem">Educação</button>
+      <button data-cat="Psicologia e relacionamentos">Psicologia</button>
+      <button data-cat="Ciência e estilo de vida">Ciência</button>
+      <button data-cat="Cultura e temas emergentes">Cultura</button>
+    </nav>
+    <div id="grid" class="grid"></div><p id="empty" hidden>Nenhum livro encontrado.</p>
+  </section>
+</main>
+<div class="ad-slot" aria-label="Espaço para publicidade"></div>
+<div class="ad-slot" aria-label="Espaço para publicidade"></div>
+<section class="newsletter"><h2>Descobre algo útil todos os dias.</h2><p>Guias práticos gratuitos para mentes curiosas.</p></section>
+<footer><a href="about.html">Sobre</a><a href="privacy.html">Privacidade</a><a href="terms.html">Termos</a><a href="sitemap.xml">Mapa do site</a><p>© 2026 WorldLibrary</p></footer>
+</body></html>
