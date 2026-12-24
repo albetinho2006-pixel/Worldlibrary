@@ -1,4 +1,4 @@
-/* WorldLibrary: catálogo integrado */
+/* WorldLibrary: catálogo integrado - V2 com página do livro + Exe.io */
 const BOOKS_URL = "./books.json";
 let allBooks = [];
 let activeCategory = "all";
@@ -12,12 +12,15 @@ function escapeHTML(value) {
 }
 
 function bookCard(book) {
+  const id = String(book.id).padStart(3, "0");
   return `
     <article class="card">
-      <div class="cover"><span>${escapeHTML(book.category)}</span></div>
-      <h3>${escapeHTML(book.title)}</h3>
-      <p>Livro ${String(book.id).padStart(3, "0")} · Português</p>
-      <p><a class="button primary" href="${encodeURI(book.pdf)}" target="_blank" rel="noopener">Abrir PDF</a></p>
+      <a href="livro.html?id=${book.id}" style="text-decoration:none;color:inherit">
+        <div class="cover"><span>${escapeHTML(book.category)}</span></div>
+        <h3>${escapeHTML(book.title)}</h3>
+        <p>Livro ${id} · Português · Grátis</p>
+      </a>
+      <p><a class="button download" href="livro.html?id=${book.id}">📥 Ler + Baixar PDF</a></p>
     </article>`;
 }
 
@@ -35,7 +38,6 @@ function renderBooks() {
   const trending = $("#trending");
   const empty = $("#empty");
   if (!grid) return;
-
   const filtered = visibleBooks();
   grid.innerHTML = filtered.map(bookCard).join("");
   if (trending) trending.innerHTML = allBooks.slice(0, 4).map(bookCard).join("");
