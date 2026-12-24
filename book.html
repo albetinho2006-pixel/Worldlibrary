@@ -1,3 +1,39 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,follow"><title>WorldLibrary | Redirecting</title><link rel="stylesheet" href="style.css"></head><body><main><h1>Opening your book…</h1><p>If you are not redirected, <a id="fallback" href="./">return to the library</a>.</p></main><script>
-(function(){const p=new URLSearchParams(location.search);const slug=p.get('slug');if(slug&&/^[a-z0-9-]+$/.test(slug)){location.replace('books/'+slug+'.html');}else{location.replace('./');}})();
-</script></body></html>
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WorldLibrary</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar"><a class="logo" href="./">World<span>Library</span></a></header>
+<main id="livroContent" style="max-width:760px;margin:auto;padding:20px">
+<p>A carregar...</p>
+</main>
+<script>
+async function load(){
+  const id = new URLSearchParams(location.search).get("id");
+  const books = await fetch("./books.json").then(r=>r.json());
+  const b = books.find(x=>String(x.id)===String(id));
+  if(!b){
+    document.getElementById("livroContent").innerHTML="<p>Livro nao encontrado.</p>";
+    return;
+  }
+  document.title = b.title + " | WorldLibrary";
+  document.getElementById("livroContent").innerHTML =
+    '<span class="eyebrow">' + b.category + '</span>' +
+    '<h1>' + b.title + '</h1>' +
+    '<p>' + (b.excerpt || "") + '</p>' +
+    '<div class="download-box">' +
+    '<h3>BAIXAR GUIA COMPLETO EM PDF</h3>' +
+    '<p>Gratis - Sem cadastro</p>' +
+    '<a class="button download" href="' + b.pdf + '" target="_blank" rel="noopener">BAIXAR PDF GRATIS</a>' +
+    '<p style="font-size:12px;margin-top:10px;opacity:.7">Ao clicar, vais passar por um anuncio rapido e depois o PDF abre.</p>' +
+    '</div>' +
+    '<p><a href="./">Voltar aos livros</a></p>';
+}
+load();
+</script>
+</body>
+</html>
